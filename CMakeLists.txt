@@ -189,6 +189,8 @@ set_target_properties(cutefish-protocols PROPERTIES POSITION_INDEPENDENT_CODE ON
 add_library(cutefish-core STATIC
     src/core/logging.cpp
     src/core/logging.h
+    src/core/look.cpp
+    src/core/look.h
     src/core/main_loop.cpp
     src/core/main_loop.h
     src/core/preferences.cpp
@@ -908,6 +910,7 @@ add_library(cutefish-shell STATIC
     src/shell/shell_drag.cpp src/shell/shell_drag.h
     src/shell/shell_host.cpp src/shell/shell_host.h
     src/shell/shell_input.cpp src/shell/shell_input.h
+    src/shell/shell_style.cpp src/shell/shell_style.h
     src/shell/shell_text_input.cpp src/shell/shell_text_input.h
     src/shell/shell_window.cpp src/shell/shell_window.h
     src/shell/window_renderer.cpp src/shell/window_renderer.h)
@@ -977,6 +980,7 @@ if(CUTEFISH_ENABLE_XWAYLAND)
     cutefish_wayland_protocol(xwayland-keyboard-grab-unstable-v1
         ${WAYLAND_PROTOCOLS_DATADIR}/unstable/xwayland-keyboard-grab/xwayland-keyboard-grab-unstable-v1.xml)
     add_library(cutefish-xwayland STATIC
+        src/xwayland/runtime_directory.cpp
         src/xwayland/surface_association.cpp
         src/xwayland/xwayland_shell.cpp
         src/xwayland/xwayland_keyboard_grab.cpp

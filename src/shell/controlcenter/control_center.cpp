@@ -15,6 +15,7 @@
 #include "shell/controlcenter/session_services.h"
 #include "shell/controlcenter/status_panel.h"
 #include "shell/shell_host.h"
+#include "shell/shell_style.h"
 #include "shell/shell_window.h"
 #include "shell/menubar/power_actions.h"
 #include "shell/menubar/menu_bar.h"
@@ -73,6 +74,19 @@ ControlCenter::ControlCenter(Shell *shell, std::unique_ptr<ControlCenterServices
         m_subscriptions.push_back(m_powerActions->pendingChanged.connect([this] { updatePower(); }));
         m_subscriptions.push_back(m_powerActions->requested.connect([this] { updatePower(); }));
     }
+    m_panelRadius = shellStyle().menubarPanel.radius;
+    m_centerRadius = shellStyle().controlCenter.radius;
+    m_subscriptions.push_back(m_shell->styleChanged.connect([this] {
+        // New corners reach into the panels' contents; they open again with them.
+        if (shellStyle().menubarPanel.radius != m_panelRadius || shellStyle().controlCenter.radius != m_centerRadius) {
+            m_panelRadius = shellStyle().menubarPanel.radius;
+            m_centerRadius = shellStyle().controlCenter.radius;
+            closePanels();
+            return;
+        }
+        for (Panel panel : {Panel::ControlCenter, Panel::Network, Panel::Bluetooth, Panel::Volume, Panel::Battery})
+            updateWindow(panel);
+    }));
     m_subscriptions.push_back(m_shell->outputsChanged.connect([this] {
         for (Panel panel : {Panel::Network, Panel::Bluetooth, Panel::Volume, Panel::Battery})
             fitToWorkArea(panel);
@@ -239,6 +253,7 @@ void ControlCenter::openPanel(Panel panel, ShellWindow *bar, const base::Rect &a
         return;
     }
     if (open.panel) {
+        open.panel->setRowRadius(rowRadius(false));
         content.reset(open.panel);
         open.panel->onCloseRequested = [this, panel] { close(panel); };
         open.panel->onShownBottomChanged = [this, panel] { updateWindow(panel); };
@@ -302,9 +317,11 @@ void ControlCenter::updateWindow(Panel panel)
         height = std::max(1, int(std::lround(open.panel->shownBottom())));
         open.window->resize({double(open.geometry.width()), double(height)});
     }
+    const ShellComponent component =
+            panel == Panel::ControlCenter ? ShellComponent::ControlCenter : ShellComponent::MenubarPanel;
     window->setBackgroundBlur(base::Rect(0, 0, open.geometry.width(), height),
-                              int(panel::kPanelRadius),
-                              panel::panelGlass());
+                              int(std::lround(componentRadius(component, panel::kPanelRadius))),
+                              componentGlass(component, panel::panelGlass(), open.dark));
 }
 
 void ControlCenter::fitToWorkArea(Panel panel)
@@ -346,6 +363,13 @@ double ControlCenter::detailMaximumHeight() const
     return std::max(0, area.y() + area.height() - int(panel::kPopupMargin) - open.geometry.y());
 }
 
+double ControlCenter::rowRadius(bool detail) const
+{
+    return std::max(0.0, componentRadius(detail ? ShellComponent::ControlCenter : ShellComponent::MenubarPanel,
+                                         panel::kPanelRadius)
+                                 - status_panel::kBackgroundMargin);
+}
+
 void ControlCenter::showDetail(Panel panel)
 {
     Open &open = m_open[0];
@@ -358,6 +382,7 @@ void ControlCenter::showDetail(Panel panel)
         page = std::make_unique<VolumePanel>(*m_services);
     else
         page = std::make_unique<BluetoothPanel>(*m_services);
+    page->setRowRadius(rowRadius(true));
     page->onCloseRequested = [this] { close(Panel::ControlCenter); };
     page->setMaximumHeight(detailMaximumHeight());
     StatusPanelView *shown = page.get();

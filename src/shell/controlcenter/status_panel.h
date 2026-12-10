@@ -44,6 +44,15 @@ inline constexpr double kHeaderHeight = 28;
 inline constexpr double kSectionSpacing = 8;
 inline constexpr double kSeparatorSpacing = 12;
 inline constexpr std::chrono::milliseconds kHeightDuration {380};
+inline constexpr double kBadgeSize = 28;
+inline constexpr double kGlyphSize = 16;
+inline constexpr double kListSpacing = 2;
+inline constexpr double kMinimumRowHeight = 36;
+inline constexpr double kBadgeInset = (kMinimumRowHeight - kBadgeSize) / 2;
+inline constexpr int kDemiBold = 600;
+
+double descent(const ui::Label *label);
+double windowScale(const ui::View *view);
 } // namespace status_panel
 
 class PanelRow : public ui::View
@@ -109,6 +118,10 @@ public:
     virtual void opened() {}
     virtual void retranslate() = 0;
 
+    // Its rows' backgrounds, one gap inside whatever holds the panel.
+    void setRowRadius(double radius);
+    double rowRadius() const { return m_rowRadius; }
+
     ui::View *settingsLink() const;
     // In the panel's coordinates.
     double footerLineY() const;
@@ -156,6 +169,7 @@ private:
     ui::View *m_accessory = nullptr;
     SettingsLink *m_link;
     std::string m_settingsPage;
+    double m_rowRadius = status_panel::kBackgroundRadius;
     double m_maximumHeight = 0;
     double m_shownBottom = 0;
     double m_tweenFrom = 0;
