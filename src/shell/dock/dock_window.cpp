@@ -542,11 +542,17 @@ render::GlassParams DockWindow::glass() const
     glass.chroma = glassFixed(material.chroma.value_or(0));
     glass.saturation = glassFixed(ramp(material.saturation, {1.4, 1.3, 1.0}));
     glass.rim = glassFixed(material.rim.value_or(1.0));
+    if (material.rimStyle)
+        glass.rimStyle = glassRim(*material.rimStyle);
     if (material.bevel) {
         // The built-in lens keeps its depth a seventh past its bevel.
         glass.bevel = glassFixed(*material.bevel);
         glass.depth = glassFixed(*material.bevel * 16.0 / 14.0);
     }
+    if (material.depth)
+        glass.depth = glassFixed(*material.depth);
+    if (material.profile)
+        glass.profile = glassFixed(*material.profile);
     if (const std::optional<std::array<GlassColor, 3>> &ends = dark ? material.tintDark : material.tintLight) {
         // Premultiplied, so a clear end fades the colour with it.
         const GlassColor &clear = (*ends)[0], &middle = (*ends)[1], &tinted = (*ends)[2];

@@ -13,6 +13,7 @@
 namespace cutefish::shell {
 
 static ShellStyle s_style;
+static uint64_t s_generation = 0;
 
 static const ComponentStyle &componentStyle(ShellComponent component)
 {
@@ -43,6 +44,12 @@ const ShellStyle &shellStyle()
 void setShellStyle(const ShellStyle &style)
 {
     s_style = style;
+    ++s_generation;
+}
+
+uint64_t shellStyleGeneration()
+{
+    return s_generation;
 }
 
 render::GlassParams componentGlass(ShellComponent component, const render::GlassParams &builtIn, bool dark)
@@ -61,11 +68,17 @@ render::GlassParams componentGlass(ShellComponent component, const render::Glass
         glass.saturation = glassFixed(*material.saturation);
     if (material.rim)
         glass.rim = glassFixed(*material.rim);
+    if (material.rimStyle)
+        glass.rimStyle = glassRim(*material.rimStyle);
     if (material.bevel) {
         // The built-in lens keeps its depth a seventh past its bevel.
         glass.bevel = glassFixed(*material.bevel);
         glass.depth = glassFixed(*material.bevel * 16.0 / 14.0);
     }
+    if (material.depth)
+        glass.depth = glassFixed(*material.depth);
+    if (material.profile)
+        glass.profile = glassFixed(*material.profile);
     if (const std::optional<GlassColor> &tint = dark ? material.tintDark : material.tintLight) {
         glass.tintRed = colorComponent(tint->red);
         glass.tintGreen = colorComponent(tint->green);
@@ -73,6 +86,11 @@ render::GlassParams componentGlass(ShellComponent component, const render::Glass
         glass.tintAlpha = colorComponent(tint->alpha);
     }
     return glass;
+}
+
+render::GlassRim glassRim(RimStyle style)
+{
+    return style == RimStyle::Reflection ? render::GlassRim::Reflection : render::GlassRim::Line;
 }
 
 double componentRadius(ShellComponent component, double builtIn)

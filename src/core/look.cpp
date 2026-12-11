@@ -26,6 +26,8 @@ constexpr Range kChroma {0, 0.1};
 constexpr Range kSaturation {0.5, 2};
 constexpr Range kRim {0, 1};
 constexpr Range kBevel {2, 40};
+constexpr Range kDepth {0, 64};
+constexpr Range kProfile {1.5, 6};
 constexpr Range kComponent {0, 1};
 // Text sits on the panels, the tooltip and the OSD.
 constexpr Range kTextTintAlpha {0.3, 1};
@@ -66,6 +68,18 @@ std::optional<TintRamp> tintRamp(const Value &value, Range range)
     if (!ends)
         return std::nullopt;
     return TintRamp {(*ends)[0], (*ends)[1], (*ends)[2]};
+}
+
+std::optional<RimStyle> rimStyle(const Value &value)
+{
+    if (!value.isString())
+        return std::nullopt;
+    const std::string name = value.toString();
+    if (name == "line")
+        return RimStyle::Line;
+    if (name == "reflection")
+        return RimStyle::Reflection;
+    return std::nullopt;
 }
 
 std::optional<int> hexDigit(char c)
@@ -132,7 +146,10 @@ DockMaterial dockMaterial(const Value &role)
     material.chroma = number(role["chroma"], kChroma);
     material.saturation = tintRamp(role["saturation"], kSaturation);
     material.rim = number(role["rim"], kRim);
+    material.rimStyle = rimStyle(role["rim_style"]);
     material.bevel = number(role["bevel"], kBevel);
+    material.depth = number(role["depth"], kDepth);
+    material.profile = number(role["profile"], kProfile);
     material.tintLight = tintColors(role["tint_light"]);
     material.tintDark = tintColors(role["tint_dark"]);
     return material;
@@ -146,7 +163,10 @@ GlassMaterial componentMaterial(const Value &role)
     material.chroma = number(role["chroma"], kChroma);
     material.saturation = number(role["saturation"], kSaturation);
     material.rim = number(role["rim"], kRim);
+    material.rimStyle = rimStyle(role["rim_style"]);
     material.bevel = number(role["bevel"], kBevel);
+    material.depth = number(role["depth"], kDepth);
+    material.profile = number(role["profile"], kProfile);
     material.tintLight = color(role["tint_light"], kTextTintAlpha);
     material.tintDark = color(role["tint_dark"], kTextTintAlpha);
     return material;
@@ -157,7 +177,51 @@ constexpr Range kRadius {4, 32};
 // A live change from no shadow would not show one until the window moves.
 constexpr Range kShadow {0.05, 1.5};
 
-ShellStyle shellStyle(const Value &root)
+constexpr Range kStiffness {1, 100};
+constexpr Range kDuration {50, 2000};
+constexpr Range kExponent {0.25, 4};
+constexpr Range kSwell {-0.2, 0.2};
+constexpr Range kRise {-32, 32};
+
+std::optional<PresenceSpring> presenceSpring(const Value &value)
+{
+    const std::optional<double> stiffness = number(value["stiffness"], kStiffness);
+    const std::optional<double> duration = number(value["duration"], kDuration);
+    if (!stiffness || !duration)
+        return std::nullopt;
+    return PresenceSpring {*stiffness, *duration};
+}
+
+// Without both springs there is no presence; every other value left out
+// follows the spring evenly, in place.
+std::optional<PresenceStyle> presence(const Value &value)
+{
+    const std::optional<PresenceSpring> open = presenceSpring(value["open"]);
+    const std::optional<PresenceSpring> close = presenceSpring(value["close"]);
+    if (!open || !close)
+        return std::nullopt;
+    PresenceStyle style;
+    style.open = *open;
+    style.close = *close;
+    style.lens = number(value["lens"], kExponent).value_or(1);
+    style.tint = number(value["tint"], kExponent).value_or(1);
+    // One exponent for both ways, or one for each of coming and going.
+    if (const std::optional<std::array<double, 2>> rim = numbers<2>(value["rim"], kExponent)) {
+        style.rimOpen = (*rim)[0];
+        style.rimClose = (*rim)[1];
+    }
+    style.swell = number(value["swell"], kSwell).value_or(0);
+    style.rise = number(value["rise"], kRise).value_or(0);
+    return style;
+}
+
+OsdPosition osdPosition(const Value &value)
+{
+    return value.isString() && value.toString() == "bar_item" ? OsdPosition::BarItem : OsdPosition::Top;
+}
+
+// `directory` is the pack's own folder.
+ShellStyle shellStyle(const Value &root, const std::string &directory)
 {
     const auto component = [&](const Value &value, bool ownsShadow) {
         ComponentStyle style;
@@ -174,8 +238,15 @@ ShellStyle shellStyle(const Value &root)
     style.dock.shadow = number(dock["shadow"], kShadow);
     style.dockTooltip = component(root["dock_tooltip"], false);
     style.menubarPanel = component(root["menubar_panel"], false);
-    style.controlCenter = component(root["controlcenter"], false);
-    style.osd = component(root["osd"], true);
+    const Value &controlCenter = root["controlcenter"];
+    static_cast<ComponentStyle &>(style.controlCenter) = component(controlCenter, false);
+    if (controlCenter["icons"].isString() && controlCenter["icons"].toString() == "pack")
+        style.controlCenter.iconsDirectory = directory + "/icons";
+    style.controlCenter.presence = presence(controlCenter["presence"]);
+    const Value &osd = root["osd"];
+    static_cast<ComponentStyle &>(style.osd) = component(osd, true);
+    style.osd.presence = presence(osd["presence"]);
+    style.osd.position = osdPosition(osd["position"]);
     return style;
 }
 
@@ -197,7 +268,8 @@ Look readLookFile(const std::string &path)
     const std::optional<base::json::Value> root = base::json::Value::parse(*text);
     if (!root)
         return look;
-    look.style = shellStyle(*root);
+    const size_t slash = path.rfind('/');
+    look.style = shellStyle(*root, slash == std::string::npos ? std::string(".") : path.substr(0, slash));
     return look;
 }
 

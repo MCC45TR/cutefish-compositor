@@ -32,6 +32,13 @@ struct GlassColor
     bool operator==(const GlassColor &) const = default;
 };
 
+// What the glass's lit edge shows.
+enum class RimStyle {
+    Line,
+    // What lies past the far edge, across the glass.
+    Reflection,
+};
+
 // The dock's glass: its values follow the dock's glass tint setting.
 struct DockMaterial
 {
@@ -40,7 +47,12 @@ struct DockMaterial
     std::optional<double> chroma;
     std::optional<TintRamp> saturation;
     std::optional<double> rim;
+    std::optional<RimStyle> rimStyle;
     std::optional<double> bevel;
+    // Unset, it follows the bevel.
+    std::optional<double> depth;
+    // The lip's superellipse exponent: lower rolls off softer.
+    std::optional<double> profile;
     // Blended premultiplied from end to end.
     std::optional<std::array<GlassColor, 3>> tintLight;
     std::optional<std::array<GlassColor, 3>> tintDark;
@@ -55,11 +67,50 @@ struct GlassMaterial
     std::optional<double> chroma;
     std::optional<double> saturation;
     std::optional<double> rim;
+    std::optional<RimStyle> rimStyle;
     std::optional<double> bevel;
+    // Unset, it follows the bevel.
+    std::optional<double> depth;
+    // The lip's superellipse exponent: lower rolls off softer.
+    std::optional<double> profile;
     std::optional<GlassColor> tintLight;
     std::optional<GlassColor> tintDark;
 
     bool operator==(const GlassMaterial &) const = default;
+};
+
+// One way of a presence: a critically damped spring left to run for a time,
+// which it ends arrived.
+struct PresenceSpring
+{
+    // Its angular frequency, per second.
+    double stiffness = 0;
+    // Milliseconds.
+    double duration = 0;
+
+    bool operator==(const PresenceSpring &) const = default;
+};
+
+// How a component's glass comes and goes. The blur behind it switches at
+// once; the rest follows the spring.
+struct PresenceStyle
+{
+    PresenceSpring open;
+    PresenceSpring close;
+    // Exponents over how far the spring has gone: 1 follows it evenly, a
+    // higher one comes later and goes sooner.
+    double lens = 1;
+    double tint = 1;
+    double rimOpen = 1;
+    double rimClose = 1;
+    // The content is this much larger while the glass is not there yet;
+    // negative, smaller.
+    double swell = 0;
+    // Logical pixels the content sits above its place meanwhile; negative,
+    // below.
+    double rise = 0;
+
+    bool operator==(const PresenceStyle &) const = default;
 };
 
 struct DockStyle
@@ -79,8 +130,37 @@ struct ComponentStyle
     std::optional<double> radius;
     // Only for a component that owns its shadow.
     std::optional<double> shadow;
+    // Only for the Control Center and the OSD; unset, they show and hide at
+    // once.
+    std::optional<PresenceStyle> presence;
 
     bool operator==(const ComponentStyle &) const = default;
+};
+
+struct ControlCenterStyle : ComponentStyle
+{
+    // The pack's folder of artwork for the modules, where the look brings
+    // its own: each icon found there stands in for the built-in one. Empty,
+    // all are built in.
+    std::string iconsDirectory;
+
+    bool operator==(const ControlCenterStyle &) const = default;
+};
+
+// Where the OSD shows a level.
+enum class OsdPosition {
+    // At the top of the screen, centred under the bar.
+    Top,
+    // Hung under the bar's item the level belongs to, as a slider module of
+    // the Control Center's.
+    BarItem,
+};
+
+struct OsdStyle : ComponentStyle
+{
+    OsdPosition position = OsdPosition::Top;
+
+    bool operator==(const OsdStyle &) const = default;
 };
 
 // The compositor-drawn shell components' styles; an unset value keeps the
@@ -90,8 +170,8 @@ struct ShellStyle
     DockStyle dock;
     ComponentStyle dockTooltip;
     ComponentStyle menubarPanel;
-    ComponentStyle controlCenter;
-    ComponentStyle osd;
+    ControlCenterStyle controlCenter;
+    OsdStyle osd;
 
     bool operator==(const ShellStyle &) const = default;
 };
