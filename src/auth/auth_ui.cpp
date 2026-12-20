@@ -167,6 +167,11 @@ AuthUi::AuthUi(session::SessionController *session, const input::XkbTracker *xkb
     if (base::dbus::Connection *bus = base::dbus::Connection::system(core::mainLoop())) {
         const base::dbus::Proxy manager(bus, "org.freedesktop.login1", "/org/freedesktop/login1",
                                         "org.freedesktop.login1.Manager");
+        m_prepareForSleep = manager.onSignal("PrepareForSleep", [this](const base::dbus::Message &message) {
+            bool sleeping = false;
+            if (message.read(sleeping) && !sleeping && m_screen && m_session->isBlocked())
+                m_screen->tick();
+        });
         const std::optional<base::dbus::ObjectPath> path =
                 manager.call("GetSessionByPID", uint32_t(getpid())).value<base::dbus::ObjectPath>();
         if (path) {
@@ -216,6 +221,12 @@ void AuthUi::onSessionStateChanged(session::SessionState state)
 void AuthUi::onSessionOutputsChanged()
 {
     scheduleRefresh();
+}
+
+void AuthUi::onSessionSleepingChanged(bool sleeping)
+{
+    if (m_controller)
+        m_controller->setSleeping(sleeping);
 }
 
 void AuthUi::scheduleRefresh()
@@ -282,6 +293,7 @@ void AuthUi::refresh()
                 login ? AuthController::Login : AuthController::Lock,
                 m_injectedBackend ? m_injectedBackend : m_backend.get());
         m_controller->setPasswordRequired(m_passwordRequired);
+        m_controller->setSleeping(m_session->isSleeping());
         m_controller->prepare();
         m_controllerSubscriptions.push_back(
                 m_controller->stateChanged.connect([this] { m_repeatTimer.stop(); }));

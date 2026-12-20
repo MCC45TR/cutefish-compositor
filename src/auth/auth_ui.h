@@ -61,6 +61,7 @@ public:
     ~AuthUi() override;
     void onSessionStateChanged(session::SessionState state) override;
     void onSessionOutputsChanged() override;
+    void onSessionSleepingChanged(bool sleeping) override;
     bool onKey(input::Timestamp, uint32_t code, bool pressed) override;
     bool onPointerMotion(input::Timestamp, const base::PointF &position) override;
     bool onPointerButton(input::Timestamp, const base::PointF &position, uint32_t button,
@@ -133,6 +134,7 @@ private:
     base::Timer m_repeatTimer;
     // logind's Lock for this session.
     base::dbus::Match m_lockRequested;
+    base::dbus::Match m_prepareForSleep;
     input::KeyRepeatSettings m_keyRepeat;
     input::ShortcutConvention m_convention = input::ShortcutConvention::Pc;
     uint32_t m_repeatCode = 0;

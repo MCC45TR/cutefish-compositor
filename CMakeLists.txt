@@ -411,6 +411,8 @@ add_library(cutefish-input STATIC
     src/input/xkb_tracker.h
     src/input/key_translator.cpp
     src/input/key_translator.h
+    src/input/keyboard_modifier_layout.cpp
+    src/input/keyboard_modifier_layout.h
     src/input/hit_test.cpp
     src/input/hit_test.h
     src/input/keyboard_delegate.h
@@ -984,7 +986,7 @@ target_link_libraries(cutefish-displayctl PRIVATE cutefish-display-ipc Cutefish:
 option(CUTEFISH_ENABLE_XWAYLAND "Build the native Xwayland frontend" ON)
 if(CUTEFISH_ENABLE_XWAYLAND)
     find_package(Threads REQUIRED)
-    pkg_check_modules(Xcb REQUIRED IMPORTED_TARGET xcb xcb-composite xcb-xfixes xcb-shape xcb-sync)
+    pkg_check_modules(Xcb REQUIRED IMPORTED_TARGET xcb xcb-composite xcb-xfixes xcb-shape xcb-sync xcb-render)
     cutefish_wayland_protocol(xwayland-shell-v1
         ${WAYLAND_PROTOCOLS_DATADIR}/staging/xwayland-shell/xwayland-shell-v1.xml)
     cutefish_wayland_protocol(xwayland-keyboard-grab-unstable-v1
@@ -996,6 +998,7 @@ if(CUTEFISH_ENABLE_XWAYLAND)
         src/xwayland/xwayland_keyboard_grab.cpp
         src/xwayland/xwayland_server.cpp
         src/xwayland/xwm.cpp
+        src/xwayland/root_cursor.cpp
         src/xwayland/window_icon.cpp
         src/xwayland/selection_bridge.cpp
         src/xwayland/dnd_bridge.cpp

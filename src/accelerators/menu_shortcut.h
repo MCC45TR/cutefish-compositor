@@ -20,4 +20,36 @@ class AcceleratorConfiguration;
 std::string menuShortcutText(const std::string &key, uint32_t modifiers, input::ShortcutConvention convention,
                              bool terminal, bool bindsCommand, const AcceleratorConfiguration *configuration);
 
+// What a key press can be matched by: its keysym at the layout's base level,
+// the one it types under Shift, and the one the first Latin layout has on
+// the key, each lower-cased, with the accelerator Modifier flags held.
+struct PressedKey {
+    uint32_t keysym = 0;
+    uint32_t shiftedKeysym = 0;
+    uint32_t latinKeysym = 0;
+    uint32_t modifiers = 0;
+};
+
+// Whether a press can be anyone's key equivalent at all: not a modifier by
+// itself, not typing.
+bool menuShortcutCanMatch(uint32_t keysym, uint32_t modifiers);
+
+// One key press and the state of the window it goes to, resolved once, asked
+// of any number of entries. It matches the keys menuShortcutText tells.
+class MenuShortcutPress
+{
+public:
+    MenuShortcutPress(input::ShortcutConvention convention, bool terminal, bool bindsCommand,
+                      const AcceleratorConfiguration *configuration, const PressedKey &key);
+
+    bool matches(const std::string &key, uint32_t modifiers) const;
+
+private:
+    input::ShortcutConvention m_convention;
+    bool m_terminal;
+    bool m_bindsCommand;
+    const AcceleratorConfiguration *m_configuration;
+    PressedKey m_key;
+};
+
 } // namespace cutefish::accelerators
